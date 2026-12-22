@@ -305,8 +305,10 @@ const MOONL=['Nieuwe maan','Wassende sikkel','Eerste kwartier','Wassende maan','
 function moon(d){const jd=Date.parse(d+'T21:00:00Z')/864e5+2440587.5;let ph=((jd-2451550.1)/29.530588853)%1;if(ph<0)ph+=1;const i=Math.round(ph*8)%8;return{ph,i,e:MOONE[i],l:MOONL[i],full:Math.abs(ph-.5)*29.53<=1.5,nw:Math.min(ph,1-ph)*29.53<=1.5}}
 function wxInfo(c){c=+c;return c===0?['☀️','Zonnig']:c<=2?['🌤️','Licht bewolkt']:c===3?['☁️','Bewolkt']:c<=48?['🌫️','Mist']:c<=57?['🌦️','Motregen']:c<=67?['🌧️','Regen']:c<=77?['🌨️','Sneeuw']:c<=82?['🌧️','Buien']:c<=86?['🌨️','Sneeuwbuien']:['⛈️','Onweer']}
 const wxOf=d=>(D().wx||{})[d];
-const BIGWHEN=[['🌅','Voor school','08:00'],['🏫','Op school','11:00'],['🏠','Na school','15:30'],['🍽️','Bij het eten','18:00'],['🛏️','Naar bed gaan','19:45']];
+const BIGWHEN=[['🌅','Voor school','08:00'],['🏫','Op school','11:00'],['🏠','Na school','15:30'],['🧸','Bij oppas of opvang','14:30'],['⚽','Bij sport of club','16:00'],['🚗','Onderweg','16:30'],['🏡','Thuis','17:00'],['🍽️','Bij het eten','18:00'],['🛏️','Naar bed gaan','19:45']];
 const BIGWHY=[['😴','Moe of honger','Moe of honger'],['📱','Moest stoppen met iets leuks','Stoppen met iets leuks'],['👫','Ruzie met broer of zus','Ruzie met broer of zus'],['🧒','Ruzie met een vriendje','Ruzie met vriendje'],['🏫','Iets op school','Iets op school'],['😞','Het ging niet zoals ik wilde','Teleurstelling'],['🔀','Iets veranderde opeens','Onverwachte verandering'],['📢','Het was te druk','Te veel drukte'],['🙉','Niemand luisterde','Zich niet gehoord voelen'],['🆕','Iets spannends of nieuws','Spannend of nieuw'],['🤷','Weet ik niet','Weet ik (nog) niet']];
+const bigNorm=b=>({emos:b.emos||(b.emo?[b.emo]:[]),whens:b.whens||(b.when?[b.when]:[]),why:b.why||[],help:b.help||[]});
+const whenTimes=m=>(m.whens&&m.whens.length?m.whens.map(w=>(BIGWHEN.find(x=>x[1]===w)||[])[2]).filter(Boolean):[m.time]);
 const BIGHELP=[['🫂','Een knuffel','Knuffel'],['💬','Erover praten','Samen praten'],['🌿','Even alleen zijn','Even ruimte geven'],['🌬️','Rustig ademen','Samen ademhalen'],['🏃','Bewegen','Bewegen of naar buiten'],['🍎','Eten of drinken','Eten of drinken'],['🤷','Niets of weet ik niet','']];
 const BESTWHY=[['🏆','Ik was trots'],['😂','Samen lachen'],['🤝','Samen met iemand'],['💡','Iets nieuws geleerd'],['😌','Lekker rustig'],['🎉','Iets bijzonders']];
 const HARDWHAT=[['💥','Ruzie'],['😣','Iets ging niet goed'],['🚪','Ik hoorde er niet bij'],['📢','Het was te druk'],['😤','Ik moest iets wat ik niet wilde'],['🤒','Ik voelde me niet lekker'],['❓','Iets anders']];
@@ -587,7 +589,7 @@ function analyze(cid,from){
   }
   const ms=momList().filter(m=>m.childId===cid&&(!from||m.date>=from));
   const trig={};ms.forEach(m=>[...(m.trig||[]),...((m.eval&&m.eval.behind)||[])].filter(x=>x!=='Weet ik (nog) niet').forEach(x=>trig[x]=(trig[x]||0)+1));
-  const dd={ochtend:0,middag:0,avond:0};ms.forEach(m=>dd[dagdeel(m.time)]++);
+  const dd={ochtend:0,middag:0,avond:0};ms.forEach(m=>[...new Set(whenTimes(m).map(dagdeel))].forEach(d=>dd[d]++));
   const te={};ms.filter(m=>m.after&&m.before&&(m.tools||[]).length).forEach(m=>{const k=m.tools[m.tools.length-1];(te[k]=te[k]||[]).push(m.before-m.after)});
   const tools=Object.entries(te).map(([k,a])=>({k,n:a.length,d:mean(a)})).sort((a,b)=>b.d-a.d);
   const mhp={};ms.forEach(m=>((m.eval&&m.eval.helped)||[]).forEach(x=>mhp[x]=(mhp[x]||0)+1));
@@ -612,6 +614,14 @@ function modal({title,body='',ok='Oké',cancel=null,input=null,danger=false,alt=
 let modalOk=null;
 function closeModal(ok){const v=$('#mInput')?.value;$('#ov').innerHTML='';const r=modalRes;modalRes=null;if(ok&&modalOk){const f=modalOk;modalOk=null;try{f(ok,v)}catch(e){}}modalOk=null;r&&r({ok,value:v})}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let srRec=null;
+function nlVoice(){try{const vs=window.speechSynthesis.getVoices()||[],nl=vs.filter(v=>(v.lang||'').replace('_','-').toLowerCase().startsWith('nl'));return nl.find(v=>/nl-nl/i.test(v.lang.replace('_','-'))&&v.localService)||nl.find(v=>/nl-nl/i.test(v.lang.replace('_','-')))||nl[0]||null}catch(e){return null}}
+try{if('speechSynthesis' in window){window.speechSynthesis.getVoices();window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices()}}catch(e){}
+function webSay(t){const ss=window.speechSynthesis;if(!ss){toast('Voorlezen kan niet op dit apparaat');return}
+  const go2=()=>{const u=new SpeechSynthesisUtterance(t);u.lang='nl-NL';u.rate=.9;u.pitch=1;u.volume=1;const v=nlVoice();if(v)u.voice=v;window._hkUtt=u;let started=false;
+    u.onstart=()=>{started=true};u.onerror=e=>{if(e&&e.error&&!['interrupted','canceled'].includes(e.error))toast('Voorlezen lukt niet ('+e.error+')')};
+    try{ss.resume()}catch(e){}ss.speak(u);
+    setTimeout(()=>{if(!started&&!ss.speaking)toast(nlVoice()?'Hoor je niets? Zet het geluid harder en de stille modus (schakelaar) uit.':'Geen Nederlandse stem gevonden. Voeg die toe bij Instellingen › Toegankelijkheid › Gesproken materiaal › Stemmen.')},2500)};
+  if(ss.speaking||ss.pending){ss.cancel();setTimeout(go2,120)}else go2()}
 const canSpeak=()=>!!tts||('speechSynthesis' in window);
 function speakBtn(text){return canSpeak()?`<button class="say" data-act="speak" data-t="${esc(text)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>Lees voor</button>`:''}
 function micBtn(target){return (dict||SR)?`<button class="say" data-act="mic" data-target="${target}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Inspreken</span></button>`:''}
@@ -661,7 +671,7 @@ function renderHome(){renderIOS();
 /* ---------- check-out flow ---------- */
 const BASE=['emotions','big','activities','best','hard','pain','mind'];let FS=BASE.slice();
 function supEmo(d){const n=(d.emotions||[]).filter(l=>EM[l]&&EM[l].v<=-1);if(!n.length)return null;return n.includes(d.main)?d.main:n.sort((a,b)=>EM[a].v-EM[b].v)[0]}
-function buildFS(){FS=BASE.slice();if(draft&&supEmo(draft))FS.splice(1,0,'support');const e=draft&&draft.evId&&D().events[draft.evId];if(e)FS.splice(FS.indexOf('mind'),0,'event')}
+function buildFS(){FS=BASE.slice();const e=draft&&draft.evId&&D().events[draft.evId];if(e)FS.splice(FS.indexOf('mind'),0,'event')}
 let draft=null,step=0;
 let flowRet='home';
 const draftKey=(c,d)=>'hk_draft_'+c+'_'+d;
@@ -694,17 +704,17 @@ function renderStep(){
     if(draft.hard==='Vertel ik liever niet')h+=`<p class="note">Dat is helemaal oké. Je hoeft niets te vertellen.</p>`}
   if(k==='social'){title=young?'Met wie heb je vandaag gespeeld?':'Met wie was je vandaag veel samen?';hint='Tik alles aan wat past.';
     h=`<div class="opts">${SOC.map(([e,l])=>opt('social',l,e,l,draft.social.includes(l))).join('')}</div><div class="zone" style="margin-top:20px">${young?'Hoorde je erbij?':'Voelde je je erbij horen?'}</div><div class="opts">${BEL.map(([e,l])=>opt('belong',l,e,l,draft.belong===l)).join('')}</div>`}
-  if(k==='big'){title=young?'Had je vandaag een heel groot gevoel?':'Waren er vandaag grote gevoelens?';hint='Bijvoorbeeld heel boos, heel verdrietig of heel bang. Ook als het nu weer over is.';
-    h=`<div class="opts">${[['🌈','Nee'],['🌋','Ja']].map(([e,l])=>opt('big',l,e,l,draft.big===l)).join('')}</div>`;
+  if(k==='big'){const se=supEmo(draft),ze=se&&EM[se];title=young?'Had je vandaag een heel groot gevoel?':'Waren er vandaag grote gevoelens?';hint=se?'':'Bijvoorbeeld heel boos, heel verdrietig of heel bang. Ook als het nu weer over is.';
+    h=(se?`<div class="val" style="--z:var(--z${ze.z})">${ze.e} ${esc(VAL[se]||'Wat je voelt, mag er zijn.')} ${draft.helpId?'':`<div style="margin-top:10px"><button class="btn sm" data-act="hFromFlow">Is het gevoel nu nog groot? Samen proberen</button></div>`}</div>`:'')+`<div class="opts">${[['🌈','Nee'],['🌋','Ja']].map(([e,l])=>opt('big',l,e,l,draft.big===l)).join('')}</div>`;
     if(draft.big==='Ja'){const neg=EMO.filter(x=>(x.z==='B'||x.z==='R')&&(!young||x.y));
       h+=draft.bigs.map((b,i)=>`<div class="card" style="background:var(--soft);margin-top:16px"><div class="row sp"><b>${draft.bigs.length>1?'Groot gevoel '+(i+1):'Vertel er iets meer over'}</b>${draft.bigs.length>1?`<button class="btn line sm" data-act="bigDel" data-i="${i}">Weg</button>`:''}</div>
-      <div class="zone">Welk gevoel?</div><div class="opts">${neg.map(x=>`<button class="opt ${b.emo===x.l?'on':''}" style="--z:var(--z${x.z})" data-act="bigPick" data-i="${i}" data-f="emo" data-v="${esc(x.l)}"><span class="e">${x.e}</span><span>${esc(x.l)}</span></button>`).join('')}</div>
-      <div class="zone">Wanneer was dat?</div><div class="opts">${BIGWHEN.map(([e,l])=>`<button class="opt ${b.when===l?'on':''}" data-act="bigPick" data-i="${i}" data-f="when" data-v="${l}"><span class="e">${e}</span><span>${l}</span></button>`).join('')}</div>
+      <div class="zone">Welke gevoelens? <span>meer kiezen mag</span></div><div class="opts">${neg.map(x=>`<button class="opt ${bigNorm(b).emos.includes(x.l)?'on':''}" style="--z:var(--z${x.z})" data-act="bigPick" data-i="${i}" data-f="emos" data-v="${esc(x.l)}"><span class="e">${x.e}</span><span>${esc(x.l)}</span></button>`).join('')}</div>
+      <div class="zone">Waar of wanneer was dat? <span>meer kiezen mag</span></div><div class="opts">${BIGWHEN.map(([e,l])=>`<button class="opt ${bigNorm(b).whens.includes(l)?'on':''}" data-act="bigPick" data-i="${i}" data-f="whens" data-v="${l}"><span class="e">${e}</span><span>${l}</span></button>`).join('')}</div>
       <div class="zone">Wat gebeurde er?</div><div class="opts">${BIGWHY.filter(x=>!young||!['Iets veranderde opeens','Het was te druk'].includes(x[1])).map(([e,l])=>`<button class="opt ${b.why.includes(l)?'on':''}" data-act="bigPick" data-i="${i}" data-f="why" data-v="${esc(l)}"><span class="e">${e}</span><span>${esc(l)}</span></button>`).join('')}</div>
       <div class="zone">Wat hielp?</div><div class="opts">${BIGHELP.map(([e,l])=>`<button class="opt ${b.help.includes(l)?'on':''}" data-act="bigPick" data-i="${i}" data-f="help" data-v="${esc(l)}"><span class="e">${e}</span><span>${esc(l)}</span></button>`).join('')}</div></div>`).join('')+(draft.bigs.length<3?`<button class="btn line full" style="margin-top:10px" data-act="bigAdd">+ Nog een groot gevoel</button>`:'')}}
   if(k==='mind'){title='Klaar voor de nacht?';hint='Zit er nog iets in je hoofd?';h=`<div class="opts">${MIND.map(([e,l])=>opt('mind',l,e,l,draft.mind===l)).join('')}</div>`;
     if(draft.mind&&draft.mind!==MIND[0][1])h+=`<div class="field"><label for="tWor">${young?'Wil je het aan papa of mama vertellen? Dan schrijven jullie het hier op.':'Wil je opschrijven wat er in je hoofd zit? Dan hoef je het vannacht niet vast te houden.'}</label><textarea id="tWor" data-f="worry" style="min-height:80px" maxlength="1200" placeholder="Mag ook leeg blijven">${esc(draft.worry)}</textarea><div class="tools">${micBtn('tWor')}</div></div>`}
-  if(k==='pain'){title='Hoe voelt je lijf?';hint=young?'Tik aan wat past.':'Soms zegt je lijf iets als je ergens mee zit.';h=`<div class="zone" style="margin-top:0">Had je ergens pijn of last van?</div><div class="opts">${PAIN.map(([e,l])=>opt('pain',l,e,l,draft.pain.includes(l))).join('')}</div><div class="zone" style="margin-top:20px">Hoe is je energie nu?</div><div class="opts">${ENERGY.map(([e,l])=>opt('energy',l,e,l,draft.energy===l)).join('')}</div>`}
+  if(k==='pain'){title='Had je vandaag ergens pijn of last van?';hint=young?'Tik aan wat past.':'Soms zegt je lijf iets als je ergens mee zit.';h=`<div class="opts">${PAIN.map(([e,l])=>opt('pain',l,e,l,draft.pain.includes(l))).join('')}</div>`}
   if(k==='need'){title=draft.hard==='Nee, eigenlijk niet'?'Waar had je vandaag zin in?':'Wat had jou vandaag kunnen helpen?';hint='Kies wat past. Soms helpt het om te bedenken wat je nodig had.';h=`<div class="opts">${NEEDS.map(([e,l])=>opt('need',l,e,l,draft.need.includes(l))).join('')}</div>`}
   if(k==='sleep'){title='Hoe heb je vannacht geslapen?';hint='Denk aan afgelopen nacht. Werd je uitgerust wakker?';h=`<div class="opts">${SLEEP.map(([e,l])=>opt('sleep',l,e,l,draft.sleep===l)).join('')}</div>`}
   if(k==='support'){const se=supEmo(draft)||draft.main,e=EM[se];title='Wat goed dat je dat vertelt';hint='';
@@ -721,7 +731,7 @@ function renderStep(){
   $('#stepActs').innerHTML=`<button class="btn line" data-act="prev" ${step===0?'disabled':''}>Terug</button><button class="btn" data-act="next">${step===FS.length-1?'Dag afsluiten':'Verder'}</button>`;
 }
 function pick(f,v){
-  if(['hard','sleep','evR','belong','morrow','mind','energy','big'].includes(f)){if(f==='big'&&v==='Ja'&&!draft.bigs.length)draft.bigs.push({emo:supEmo(draft)||'',when:'',why:[],help:[]});draft[f]=draft[f]===v?'':v}
+  if(['hard','sleep','evR','belong','morrow','mind','energy','big'].includes(f)){if(f==='big'&&v==='Ja'&&!draft.bigs.length)draft.bigs.push({emos:supEmo(draft)?[supEmo(draft)]:[],whens:[],why:[],help:[]});draft[f]=draft[f]===v?'':v}
   else{const a=draft[f];const i=a.indexOf(v);
     if(i>=0)a.splice(i,1);
     else{if(f==='emotions'&&a.length>=4){toast('Kies er maximaal 4');return}
@@ -733,8 +743,8 @@ function pick(f,v){
 function finish(){
   ['best','hardDetail','tomorrow','worry'].forEach(f=>draft[f]=(draft[f]||'').trim());
   {const pre='mc_'+draft.childId+'_'+draft.date+'_',keep=[];
-   if(draft.big==='Ja')draft.bigs.filter(b=>b.emo).forEach((b,i)=>{const id=pre+i,old=D().moments[id];keep.push(id);const w=BIGWHEN.find(x=>x[1]===b.when),tr=b.why.map(l=>(BIGWHY.find(x=>x[1]===l)||[])[2]).filter(Boolean),hp=b.help.map(l=>(BIGHELP.find(x=>x[1]===l)||[])[2]).filter(Boolean);
-     saveMoment({...(old||{}),id,childId:draft.childId,date:draft.date,time:w?w[2]:'',when:b.when,src:'kind',via:'check-out',emo:b.emo,before:(old&&old.before)||0,after:(old&&old.after)||null,body:(old&&old.body)||[],tools:(old&&old.tools)||[],trig:tr,what:(old&&old.what)||'',wantTalk:(old&&old.wantTalk)||'',talked:!!(old&&old.talked),eval:{...((old&&old.eval)||{}),behind:((old&&old.eval&&old.eval.behind)||tr),helped:[...new Set([...(((old&&old.eval&&old.eval.helped))||[]),...hp])],next:(old&&old.eval&&old.eval.next)||''}})});
+   if(draft.big==='Ja')draft.bigs.map(bigNorm).filter(b=>b.emos.length).forEach((b,i)=>b.emos.forEach((emo,j)=>{const id=pre+i+'_'+j,old=D().moments[id];keep.push(id);const w=BIGWHEN.find(x=>x[1]===b.whens[0]),tr=b.why.map(l=>(BIGWHY.find(x=>x[1]===l)||[])[2]).filter(Boolean),hp=b.help.map(l=>(BIGHELP.find(x=>x[1]===l)||[])[2]).filter(Boolean);
+     saveMoment({...(old||{}),id,childId:draft.childId,date:draft.date,time:w?w[2]:'',whens:b.whens,when:b.whens.join(', '),src:'kind',via:'check-out',emo,before:(old&&old.before)||0,after:(old&&old.after)||null,body:(old&&old.body)||[],tools:(old&&old.tools)||[],trig:tr,what:(old&&old.what)||'',wantTalk:(old&&old.wantTalk)||'',talked:!!(old&&old.talked),eval:{...((old&&old.eval)||{}),behind:((old&&old.eval&&old.eval.behind)||tr),helped:[...new Set([...(((old&&old.eval&&old.eval.helped))||[]),...hp])],next:(old&&old.eval&&old.eval.next)||''}})}));
    Object.keys(D().moments).filter(k=>k.startsWith(pre)&&!keep.includes(k)).forEach(k=>{delete D().moments[k];tomb('m:'+k)});if(!DEMO)cache()}
   if(!draft.emotions.includes(draft.main))draft.main=draft.emotions[0]||'';
   draft.completedAt=new Date().toISOString();
@@ -836,7 +846,7 @@ function renderMine(){
   <div class="card"><h3>Je hartjeskalender</h3><p class="muted small">Elk hartje is een dag. Tik erop om terug te lezen.</p><div class="cal">${cells}</div></div>`;
 }
 function dayDetail(r,parent){
-  const z=zone(r)||'N',rows=[['Gevoelens',(r.emotions||[]).map(e=>(EM[e]?EM[e].e+' ':'')+e+(e===r.main&&r.emotions.length>1?' (grootst)':'')).join(', ')],['Gedaan',(r.activities||[]).map(a=>AC[a]?AC[a].l:a).join(', ')],['Samen met',(r.social||[]).join(', ')],['Erbij horen',r.belong],['Leukste moment',r.best],['Minder leuk',r.hard],['Wat er gebeurde',r.hardDetail],['Wat had geholpen',(r.need||[]).join(', ')],['Waarom fijn',(r.bestWhy||[]).join(', ')],['Wat lastig was',(r.hardWhat||[]).join(', ')],['Grote gevoelens',r.big==='Ja'?(r.bigs||[]).filter(b=>b.emo).map(b=>b.emo+(b.when?' ('+b.when.toLowerCase()+')':'')+(b.why&&b.why.length?': '+b.why.join(', ').toLowerCase():'')+(b.help&&b.help.length?' · hielp: '+b.help.join(', ').toLowerCase():'')).join(' | '):r.big],['Last van',(r.pain||[]).join(', ')],['Energie (avond)',r.energy],['Geslapen (nacht ervoor)',r.sleep],['Zin in morgen',r.morrow],['Ziet tegenop',(r.dread||[]).join(', ')],['Uitkijken naar',r.tomorrow],['In het hoofd',r.mind],['Wat er in het hoofd zit',r.worry]];
+  const z=zone(r)||'N',rows=[['Gevoelens',(r.emotions||[]).map(e=>(EM[e]?EM[e].e+' ':'')+e+(e===r.main&&r.emotions.length>1?' (grootst)':'')).join(', ')],['Gedaan',(r.activities||[]).map(a=>AC[a]?AC[a].l:a).join(', ')],['Samen met',(r.social||[]).join(', ')],['Erbij horen',r.belong],['Leukste moment',r.best],['Minder leuk',r.hard],['Wat er gebeurde',r.hardDetail],['Wat had geholpen',(r.need||[]).join(', ')],['Waarom fijn',(r.bestWhy||[]).join(', ')],['Wat lastig was',(r.hardWhat||[]).join(', ')],['Grote gevoelens',r.big==='Ja'?(r.bigs||[]).map(bigNorm).filter(b=>b.emos.length).map(b=>b.emos.join(', ')+(b.whens.length?' ('+b.whens.join(', ').toLowerCase()+')':'')+(b.why&&b.why.length?': '+b.why.join(', ').toLowerCase():'')+(b.help&&b.help.length?' · hielp: '+b.help.join(', ').toLowerCase():'')).join(' | '):r.big],['Last van',(r.pain||[]).join(', ')],['Energie (avond)',r.energy],['Geslapen (nacht ervoor)',r.sleep],['Zin in morgen',r.morrow],['Ziet tegenop',(r.dread||[]).join(', ')],['Uitkijken naar',r.tomorrow],['In het hoofd',r.mind],['Wat er in het hoofd zit',r.worry]];
   return`<div class="row"><div style="width:40px">${heart(z,ZONES[z].n)}</div><b>${ZONES[z].n}</b>${parent&&score(r)!==null?`<span class="muted small">stemming ${fmt(score(r))}</span>`:''}</div>`+rows.filter(x=>x[1]).map(([l,v])=>`<div class="ans"><b>${l}</b><p>${esc(v)}</p></div>`).join('');
 }
 
@@ -981,7 +991,8 @@ function panel(a){
   if(zt)h+=`<div class="sub">Innerlijk weer</div><div class="stack" role="img" aria-label="${zs.map(([z,n])=>ZONES[z].n+' '+Math.round(n/zt*100)+'%').join(', ')}">${zs.map(([z,n])=>`<i style="--z:var(--z${z});width:${n/zt*100}%" title="${ZONES[z].n}: ${n} dagen"></i>`).join('')}</div><div class="zl">${zs.map(([z,n])=>`<span style="--z:var(--z${z})"><i></i>${ZONES[z].n} ${Math.round(n/zt*100)}%</span>`).join('')}</div>`;
   if(a.acts.length)h+=`<div class="sub">Wat maakt verschil?</div><p class="muted small" style="margin:-4px 0 6px">Grijs: dagen zonder · gekleurd: dagen met deze activiteit</p>${a.acts.slice(0,6).map(x=>{const L=v=>((v+2)/4*100).toFixed(1);const lo=Math.min(x.w,x.wo),hi=Math.max(x.w,x.wo);return`<div class="hr" title="Met: ${fmt(x.w)} (${x.n} dagen) · zonder: ${fmt(x.wo)}"><span>${x.a.e} ${esc(x.a.l)}</span><div class="db"><div class="ln" style="left:${L(lo)}%;width:${(L(hi)-L(lo)).toFixed(1)}%"></div><div class="dt" style="left:${L(x.wo)}%;background:var(--zN)"></div><div class="dt" style="left:${L(x.w)}%;background:var(--kc)"></div></div><b>${fmt(x.d)}</b></div>`}).join('')}`;
   if(a.ms.length){const tg=Object.entries(a.trig).sort((x,y)=>y[1]-x[1]).slice(0,3),top=Object.entries(a.dd).sort((x,y)=>y[1]-x[1])[0],hp=Object.entries(a.mhp).sort((x,y)=>y[1]-x[1]).slice(0,3);
-    h+=`<div class="sub">Grote gevoelens</div><p class="small" style="margin:0 0 6px">${a.ms.length} moment${a.ms.length===1?'':'en'} · meestal ${DGL[top[0]]}</p>`;
+    const pl2={};a.ms.forEach(m=>(m.whens||[]).forEach(w=>pl2[w]=(pl2[w]||0)+1));const plT=Object.entries(pl2).sort((x,y)=>y[1]-x[1]).slice(0,4);
+    h+=`<div class="sub">Grote gevoelens</div><p class="small" style="margin:0 0 6px">${a.ms.length} moment${a.ms.length===1?'':'en'} · meestal ${DGL[top[0]]}</p>${plT.length?`<div class="tags" style="margin-bottom:6px">${plT.map(([w,n])=>`<span class="tag">${esc(w)} ${n}×</span>`).join('')}</div>`:''}`;
     if(a.tools.length)h+=`<p class="muted small" style="margin:6px 0 2px">Wat helpt ${esc(a.nm)} zelf (hoeveel stappen het gevoel kleiner werd)</p>`+a.tools.slice(0,4).map(x=>`<div class="hr"><span>${TL[x.k].e} ${esc(TL[x.k].l)}</span><div class="tr"><i style="width:${Math.max(4,Math.min(100,x.d/4*100))}%;background:var(--zG)"></i></div><b>${x.d.toFixed(1).replace('.',',')}</b></div>`).join('');
     if(hp.length)h+=`<p class="muted small" style="margin:8px 0 2px">Wat hielp volgens jullie</p><div class="tags">${hp.map(([x,n])=>`<span class="tag">${esc(x)} ${n}×</span>`).join('')}</div>`;
     if(tg.length)h+=`<p class="muted small" style="margin:8px 0 2px">Vaakste aanleiding</p><div class="tags">${tg.map(([x,n])=>`<span class="tag">${esc(x)} ${n}×</span>`).join('')}</div>`;}
@@ -1128,7 +1139,7 @@ function renderMoments(){
   h+=`<details class="gd" ${ms.length?'':'open'}><summary>Gesprekshulp: zo help je bij een groot gevoel</summary><div class="guide">${GENERAL}</div></details><details class="gd"><summary>Wanneer extra hulp zoeken?</summary>${HELPINFO}</details>`;
   h+=`<p class="muted small">Hier komen de momenten waarop je kind de Gevoelshulp gebruikte, plus wat jullie zelf vastleggen. Na een gesprek kun je het moment evalueren.</p>`;
   h+=ms.length?ms.slice(0,80).map(m=>{const p=prof(m.childId)||{name:'Kind',av:'🌈'},e=EM[m.emo]||{e:'💭',l:m.emo||'Gevoel',z:'N'},open=(m.wantTalk==='Ja, graag nu'||m.wantTalk==='Straks')&&!m.talked,g=GUIDE[famOf(m.emo)],ev=m.eval||{},id=m.id;
-    const rows=[['Waar in het lijf',(m.body||[]).join(', ')],['Wat geprobeerd',(m.tools||[]).map(k=>TL[k]?TL[k].l:k).join(', ')],['Hoe groot',m.before?SIZES[m.before-1]+(m.after?' → '+SIZES[m.after-1].toLowerCase():''):''],['Wilde praten',m.wantTalk],['Aanleiding',(m.trig||[]).join(', ')],['Wat er gebeurde',m.what]];
+    const rows=[['Waar in het lijf',(m.body||[]).join(', ')],['Wat geprobeerd',(m.tools||[]).map(k=>TL[k]?TL[k].l:k).join(', ')],['Waar of wanneer',m.whens&&m.whens.length?m.whens.join(', '):''],['Hoe groot',m.before?SIZES[m.before-1]+(m.after?' → '+SIZES[m.after-1].toLowerCase():''):''],['Wilde praten',m.wantTalk],['Aanleiding',(m.trig||[]).join(', ')],['Wat er gebeurde',m.what]];
     return`<details class="day" ${open?'open':''}><summary><span style="font-size:1.7rem;flex:none">${e.e}</span><div style="flex:1"><b>${p.av} ${esc(p.name)} · ${esc(e.l)}</b><div class="tags"><span class="tag">${m.date===todayKey()?'vandaag':esc(short(m.date))} ${esc(m.time||'')}</span><span class="tag">${m.src==='kind'?'zelf aangegeven':'door ouder'}</span>${m.before&&m.after?`<span class="tag">${m.before} → ${m.after}</span>`:''}${open?'<span class="tag live">wil praten</span>':''}${m.talked?'<span class="tag">besproken ✓</span>':''}</div></div></summary><div class="in">
     ${rows.filter(r=>r[1]).map(([l,v])=>`<div class="ans"><b>${l}</b><p>${esc(v)}</p></div>`).join('')}
     <details class="gd" ${open?'open':''}><summary>Gesprekshulp ${g.t.toLowerCase()}</summary><p class="small" style="margin:8px 0 4px">Je kunt zeggen:</p><ul class="small" style="margin:0;padding-left:1.2em">${g.say.map(x=>`<li>${x}</li>`).join('')}</ul><p class="small">${g.tip}</p></details>
@@ -1223,7 +1234,7 @@ function backupCard(){return backupDue()?`<div class="card" style="background:co
 function csv(){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const head=['datum','kind','gevoelens','grootste gevoel','weer','stemming','gedaan','leukste moment','minder leuk','wat er gebeurde','wat had geholpen','geslapen','morgen','ziet tegenop','notitie ouder','samen met','erbij horen','last van','zin in morgen','tegenop door','in het hoofd','energie avond','energie ochtend','geslapen (ochtend)','ochtend: ziet tegenop','ochtend: kijkt uit naar','weer','maan','waarom fijn','wat lastig was','grote gevoelens'];
-  const rows=Object.values(S.cks).sort(byDate).map(r=>[r.date,(prof(r.childId)||{}).name,(r.emotions||[]).join('; '),r.main,ZONES[zone(r)||'N'].n,score(r)??'',(r.activities||[]).map(a=>AC[a]?AC[a].l:a).join('; '),r.best,r.hard,r.hardDetail,(r.need||[]).join('; '),r.sleep,r.tomorrow,r.worry,r.parentNote,(r.social||[]).join('; '),r.belong,(r.pain||[]).join('; '),r.morrow,(r.dread||[]).join('; '),r.mind,r.energy,((S.am||{})[ak(r.childId,r.date)]||{}).energy,((S.am||{})[ak(r.childId,r.date)]||{}).sleep,(((S.am||{})[ak(r.childId,r.date)]||{}).dread||'')+' '+((((S.am||{})[ak(r.childId,r.date)]||{}).why)||[]).join('; '),((S.am||{})[ak(r.childId,r.date)]||{}).look,(S.wx||{})[r.date]?wxInfo(S.wx[r.date].c)[1]+' '+Math.round(S.wx[r.date].tx)+'°':'',moon(r.date).l,(r.bestWhy||[]).join('; '),(r.hardWhat||[]).join('; '),r.big==='Ja'?(r.bigs||[]).map(b=>b.emo+' '+(b.when||'')).join('; '):(r.big||'')]);
+  const rows=Object.values(S.cks).sort(byDate).map(r=>[r.date,(prof(r.childId)||{}).name,(r.emotions||[]).join('; '),r.main,ZONES[zone(r)||'N'].n,score(r)??'',(r.activities||[]).map(a=>AC[a]?AC[a].l:a).join('; '),r.best,r.hard,r.hardDetail,(r.need||[]).join('; '),r.sleep,r.tomorrow,r.worry,r.parentNote,(r.social||[]).join('; '),r.belong,(r.pain||[]).join('; '),r.morrow,(r.dread||[]).join('; '),r.mind,r.energy,((S.am||{})[ak(r.childId,r.date)]||{}).energy,((S.am||{})[ak(r.childId,r.date)]||{}).sleep,(((S.am||{})[ak(r.childId,r.date)]||{}).dread||'')+' '+((((S.am||{})[ak(r.childId,r.date)]||{}).why)||[]).join('; '),((S.am||{})[ak(r.childId,r.date)]||{}).look,(S.wx||{})[r.date]?wxInfo(S.wx[r.date].c)[1]+' '+Math.round(S.wx[r.date].tx)+'°':'',moon(r.date).l,(r.bestWhy||[]).join('; '),(r.hardWhat||[]).join('; '),r.big==='Ja'?(r.bigs||[]).map(bigNorm).map(b=>b.emos.join('+')+' '+b.whens.join('+')).join('; '):(r.big||'')]);
   offerFile('HeartKidz-export-'+todayKey()+'.csv','﻿'+[head,...rows].map(r=>r.map(q).join(';')).join('\n'),'Export');
 }
 function convert(inc){
@@ -1310,7 +1321,7 @@ function makeDemo(){
     mom[id]={id,childId:rec.childId,date:rec.date,time,src:par?'ouder':'kind',emo,before,after:par?null:after,body:par?[]:[fam==='R'?'Handen':fam==='F'?'Buik':'Keel'],tools:par?[]:[tool],trig:par?[trig]:[],what:rec.hardDetail||'',wantTalk:par?'':pick(['Ja, graag nu','Nee, hoeft niet','Straks']),talked:done,
       eval:done||par?{behind:[trig],helped:ci===1?(trig==='Stoppen met iets leuks'?['Grens met uitleg','Even ruimte geven']:['Knuffel','Gevoel benoemen']):['Samen praten','Gevoel benoemen'],next:ci===1&&trig==='Stoppen met iets leuks'?'5 minuten van tevoren waarschuwen en een timer zetten.':''}:null};
   });
-  Object.values(mom).forEach(m=>{const c=cks[key(m.childId,m.date)];if(c){c.big='Ja';const w=BIGWHEN.find(x=>x[2].slice(0,2)===String(m.time).slice(0,2))||BIGWHEN[2];c.bigs=[{emo:m.emo,when:w[1],why:[],help:[]}]}});Object.values(cks).forEach(c=>{if(!c.big)c.big='Nee'});
+  Object.values(mom).forEach(m=>{const c=cks[key(m.childId,m.date)];if(c){c.big='Ja';const w=BIGWHEN.find(x=>x[2].slice(0,2)===String(m.time).slice(0,2))||BIGWHEN[2];c.bigs=[{emos:[m.emo],whens:[w[1]],why:[],help:[]}]}});Object.values(cks).forEach(c=>{if(!c.big)c.big='Nee'});
   mom.dmx={id:'dmx',childId:c2,date:addDays(t,-1),time:'18:25',src:'kind',emo:'Boos',before:5,after:3,body:['Handen','Hoofd'],tools:['olifant'],trig:[],what:'',wantTalk:'Straks',talked:false,eval:null};
   const nights={},plog={},pci={},am={},ritual={};
   ps.forEach((p,ci)=>{let prevOut='G';for(let n=41;n>=1;n--){const d=addDays(t,-n),w=wdi(d);if(r()<.08){prevOut='G';continue}const rec=cks[key(p.id,d)],sc=rec?score(rec):0,big=Object.values(mom).some(m=>m.childId===p.id&&m.date===d),prog=(41-n)/41,sick=evs.some(e=>e.cat==='ziek'&&e.kids.includes(p.id)&&d>=e.start&&d<=e.end);
@@ -1346,7 +1357,7 @@ const A={
   next:()=>{if(FS[step]==='emotions'){const cur=FS[step];buildFS();step=FS.indexOf(cur)}if(step<FS.length-1){step++;renderStep();window.scrollTo(0,0)}else finish()},
   prev:()=>{if(step>0){step--;renderStep();window.scrollTo(0,0)}},
   breathe:()=>breathe(),
-  speak:b=>{const t=b.dataset.t;if(tts){tts.speak(t,{language:'nl'}).catch(()=>{});return}try{const ss=window.speechSynthesis;ss.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='nl-NL';u.rate=.92;const v=ss.getVoices().find(v=>/^nl/i.test(v.lang));if(v)u.voice=v;ss.speak(u)}catch(e){toast('Voorlezen lukt niet op dit apparaat')}},
+  speak:b=>{const t=(b.dataset.t||'').replace(/\s+/g,' ').trim();if(!t)return;if(tts){tts.speak(t,{language:'nl'}).catch(()=>webSay(t));return}webSay(t)},
   mic:b=>{if(!dict&&SR){if(srRec){try{srRec.stop()}catch(e){}return}const tg=b.dataset.target;try{srRec=new SR();srRec.lang='nl-NL';srRec.interimResults=false;srRec.continuous=false;
       srRec.onresult=ev=>{const txt=[...ev.results].map(r=>r[0].transcript).join(' ');const el=document.getElementById(tg);if(!el||!txt)return;el.value=(el.value?el.value.replace(/\s*$/,' '):'')+txt;if(draft&&el.dataset.f){draft[el.dataset.f]=el.value;saveDraft()}if(H&&el.dataset.hf)H[el.dataset.hf]=el.value};
       srRec.onend=()=>{srRec=null;document.querySelectorAll('[data-act=mic]').forEach(x=>{x.classList.remove('live');const sp=x.querySelector('span');if(sp)sp.textContent='Inspreken'})};
@@ -1404,8 +1415,8 @@ const A={
     const doc=`<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HeartKidz rapport ${esc(names)}</title><style>body{font:15px/1.5 system-ui,sans-serif;color:#222;max-width:860px;margin:24px auto;padding:0 16px}h1{font-size:1.7rem;margin:0 0 6px}h2{font-size:1.35rem;margin:28px 0 4px;border-top:2px solid #e2475b;padding-top:12px}h3{font-size:1.05rem;margin:16px 0 4px}table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}.n{text-align:right;white-space:nowrap}.small{font-size:.85rem;color:#555}@media print{h2{break-before:auto}}</style></head><body><h1>HeartKidz: overzicht ${esc(names)}</h1>${repBody(from,!!window._rTxt)}</body></html>`;
     offerFile('HeartKidz-rapport-'+t+'.html',doc,'Rapport')},
   repCopy:async()=>{const el=$('#repBox');try{await navigator.clipboard.writeText(el.innerText);toast('Gekopieerd')}catch(e){toast('Kopiëren lukte niet')}},
-  bigPick:b=>{const it=draft.bigs[+b.dataset.i],f=b.dataset.f,v=b.dataset.v;if(!it)return;if(f==='why'||f==='help'){const a=it[f],j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v)}else it[f]=it[f]===v?'':v;saveDraft();const y=window.scrollY;renderStep();window.scrollTo(0,y)},
-  bigAdd:()=>{draft.bigs.push({emo:'',when:'',why:[],help:[]});saveDraft();const y=window.scrollY;renderStep();window.scrollTo(0,y)},
+  bigPick:b=>{const it=draft.bigs[+b.dataset.i],f=b.dataset.f,v=b.dataset.v;if(!it)return;if(!it.emos){const n=bigNorm(it);it.emos=n.emos;it.whens=n.whens;delete it.emo;delete it.when}if(['why','help','emos','whens'].includes(f)){const a=it[f],j=a.indexOf(v);if(j>=0)a.splice(j,1);else a.push(v)}else it[f]=it[f]===v?'':v;saveDraft();const y=window.scrollY;renderStep();window.scrollTo(0,y)},
+  bigAdd:()=>{draft.bigs.push({emos:[],whens:[],why:[],help:[]});saveDraft();const y=window.scrollY;renderStep();window.scrollTo(0,y)},
   bigDel:b=>{draft.bigs.splice(+b.dataset.i,1);if(!draft.bigs.length)draft.big='Nee';saveDraft();const y=window.scrollY;renderStep();window.scrollTo(0,y)},
   gNew:()=>{gForm=true;renderParent()},gCancel:()=>{gForm=false;renderParent()},
   gSave:()=>{const c=vals('gK')[0],ty=$('#gT').value,n=Math.max(0,Math.min(21,+$('#gN').value||0));if(!c){toast('Kies een kind');return}const id='g'+Date.now().toString(36);D().goals=D().goals||{};D().goals[id]={id,childId:c,type:ty,target:n,start:todayKey(),upd:Date.now()};if(!DEMO)cache();gForm=false;renderParent()},
@@ -1445,7 +1456,7 @@ const A={
   hTalk:b=>{H.wantTalk=b.dataset.v;const w=$('#hWhat');if(w)H.what=w.value;const y=window.scrollY;renderHelp();window.scrollTo(0,y)},
   hDone:()=>{const w=$('#hWhat');if(w)H.what=w.value;saveH();if(H.ret==='flow'&&draft)draft.helpId=H.id;H.st='end';renderHelp();window.scrollTo(0,0)},
   hStop:()=>{clearInterval(runT);saveH();if(H.ret==='flow'&&draft){if(H.saved)draft.helpId=H.id;H=null;go('flow');renderStep()}else{H=null;go('home')}},
-  hBack:()=>{H=null;go('flow');step=Math.min(step+1,FS.length-1);renderStep()},
+  hBack:()=>{H=null;go('flow');renderStep()},
   hHome:()=>{H=null;go('home')},
   goFeel:()=>{pTab='feel';renderParent()},
   mNew:()=>{mForm=true;renderParent()},
